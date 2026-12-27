@@ -1,0 +1,12 @@
+{
+  "name": "the-art-of-looking",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "update:art": "node scripts/update-monthly.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

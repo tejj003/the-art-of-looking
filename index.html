@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141411">
+  <meta name="description" content="An invitation to look closer at art, its details, and the stories behind it.">
+  <meta property="og:title" content="The Art of Looking">
+  <meta property="og:description" content="A different way to wander through art history.">
+  <title>The Art of Looking | A gallery for the curious</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip-link" href="#art-sphere">Skip to artwork sphere</a>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="The Art of Looking home">THE ART<br>OF LOOKING<span>✳</span></a>
+    <div class="header-note">AN OPEN GALLERY<br>FOR CURIOUS MINDS</div>
+    <nav aria-label="Main navigation">
+      <button id="about-button" type="button">ABOUT <span>↗</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="sphere-section" aria-labelledby="main-title">
+      <h1 id="main-title" class="sr-only">Explore art history through an interactive sphere</h1>
+      <canvas id="art-sphere" tabindex="0" aria-label="Interactive sphere of artworks. Drag, scroll, or use arrow keys to rotate. Press Enter to open the artwork nearest the center."></canvas>
+      <div class="sphere-topline"><span>AN OPEN GALLERY FOR CURIOUS MINDS</span><span class="sphere-collection-meta"><span id="sphere-count">LOADING ARTWORKS</span><span>UPDATED MONTHLY</span></span></div>
+      <div class="sphere-caption"><span>DRAG OR SCROLL TO EXPLORE<br>SELECT AN ARTWORK TO LOOK CLOSER</span><button id="motion-toggle" type="button" aria-pressed="false">PAUSE ROTATION <span>Ⅱ</span></button></div>
+      <div id="sphere-hover" class="sphere-hover" aria-live="polite"></div>
+      <p id="sphere-status" class="sphere-status" role="status">Loading the collection...</p>
+      <p id="sphere-error" class="sphere-error" role="alert"></p>
+    </section>
+  </main>
+
+  <dialog id="art-dialog" class="art-dialog" aria-labelledby="detail-title">
+    <header class="detail-header">
+      <button id="close-art" class="detail-back" aria-label="Close artwork and return to the gallery"><span aria-hidden="true">←</span> Back to gallery</button>
+      <span class="detail-brand">THE ART OF LOOKING <span>✳</span></span>
+      <span class="detail-header-note">AN OPEN GALLERY</span>
+    </header>
+    <div class="detail">
+      <figure class="detail-image-wrap">
+        <div class="detail-image-stage" tabindex="0" aria-label="Artwork viewer. Use plus and minus to zoom, arrow keys to pan, and zero to reset.">
+          <div class="detail-zoom-layer"><img id="detail-image" alt="" draggable="false"></div>
+        </div>
+        <figcaption id="detail-image-caption" class="detail-image-caption"></figcaption>
+        <div class="detail-zoom-controls" role="group" aria-label="Artwork zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out" disabled>−</button>
+          <output id="zoom-level" aria-live="polite">100%</output>
+          <button id="zoom-in" type="button" aria-label="Zoom in" disabled>+</button>
+          <button id="zoom-reset" type="button" disabled>Reset</button>
+        </div>
+        <p class="detail-zoom-hint">Zoom in, then drag to explore</p>
+        <p id="detail-image-status" class="detail-image-status" role="status"></p>
+      </figure>
+      <article class="detail-copy">
+        <p class="detail-kicker">The collection</p>
+        <h2 id="detail-title"></h2>
+        <p id="detail-artist" class="detail-artist"></p>
+        <p id="detail-date" class="detail-date"></p>
+        <section id="fact-section" class="detail-fact-section"><h3>A closer look</h3><p id="detail-fact" class="detail-fact"></p><p id="fact-credit" class="fact-credit"></p></section>
+        <section id="description-section" class="detail-story"><h3>About the work</h3><p id="detail-description" class="detail-description"></p><p id="description-credit" class="fact-credit"></p></section>
+        <p id="detail-fallback" class="detail-description" hidden></p>
+        <dl class="art-meta"><div><dt>Medium</dt><dd id="detail-medium"></dd></div><div><dt>Collection</dt><dd id="detail-museum"></dd></div><div><dt>Location</dt><dd id="detail-location"></dd></div></dl>
+        <div class="detail-actions"><a id="detail-source" class="source-link" href="#" target="_blank" rel="noopener noreferrer">Museum record <span>↗</span></a><button id="share-art" type="button">Copy link <span>↗</span></button></div>
+        <p id="detail-credit" class="detail-credit"></p>
+        <p id="share-status" class="share-status" role="status"></p>
+      </article>
+    </div>
+  </dialog>
+
+  <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+    <button id="close-about" class="close-button" aria-label="Close about">✕</button>
+    <p class="eyebrow">A NOTE ON THIS COLLECTION</p>
+    <h2 id="about-title">Art is better<br>when we look closer.</h2>
+    <p>Every artwork has a story. Look closer, discover the details, and meet the people behind the art.</p>
+    <p>Tejj is an art history enthusiast who created this gallery to make art and its stories easier for everyone to explore. Find him on <a href="https://www.instagram.com/artwithtejj/" target="_blank" rel="noopener noreferrer">Instagram @artwithtejj ↗</a>.</p>
+    <p>Explore artworks from The Met and The Cleveland Museum of Art. Find something you love? Follow its museum link to learn more.</p>
+  </dialog>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+export function createArtSphere(canvas, items, onSelect) {
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw new Error('Your browser could not start the interactive gallery.');
+
+  const status = document.querySelector('#sphere-status');
+  const hoverLabel = document.querySelector('#sphere-hover');
+  const motionButton = document.querySelector('#motion-toggle');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const points = items.map((item, index) => {
+    const y = 1 - (index + 0.5) * 2 / items.length;
+    const ring = Math.sqrt(1 - y * y);
+    const angle = index * goldenAngle;
+    return { item, x: Math.cos(angle) * ring, y, z: Math.sin(angle) * ring, image: null };
+  });
+  let width = 0;
+  let height = 0;
+  let angleX = 0.16;
+  let angleY = 0.35;
+  let velocityX = 0;
+  let velocityY = 0;
+  let lastTime = 0;
+  let raf = 0;
+  let shown = true;
+  let dialogOpen = false;
+  let paused = reducedMotion.matches;
+  let dragging = null;
+  let hovered = null;
+  let hitAreas = [];
+  let loaded = 0;
+  let failed = 0;
+
+  function updateMotionButton() {
+    motionButton.setAttribute('aria-pressed', String(paused));
+    motionButton.innerHTML = paused ? 'RESUME ROTATION <span>▶</span>' : 'PAUSE ROTATION <span>Ⅱ</span>';
+  }
+  updateMotionButton();
+
+  function invalidate() {
+    if (!raf && shown && !document.hidden) raf = requestAnimationFrame(draw);
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    width = rect.width;
+    height = rect.height;
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    invalidate();
+  }
+
+  function project(point, radius) {
+    const sinY = Math.sin(angleY), cosY = Math.cos(angleY);
+    const sinX = Math.sin(angleX), cosX = Math.cos(angleX);
+    const x = point.x * cosY + point.z * sinY;
+    const z1 = -point.x * sinY + point.z * cosY;
+    const y = point.y * cosX - z1 * sinX;
+    const z = point.y * sinX + z1 * cosX;
+    const perspective = 3.4 / (3.4 - z * 0.65);
+    return { point, x: width / 2 + x * radius * perspective, y: height / 2 - y * radius * perspective, z, perspective };
+  }
+
+  function draw(now) {
+    raf = 0;
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.04) : 0;
+    lastTime = now;
+    if (!dialogOpen && !dragging) {
+      angleX += velocityX * dt;
+      angleY += (velocityY + (paused ? 0 : 0.075)) * dt;
+      const damping = Math.exp(-3.2 * dt);
+      velocityX *= damping;
+      velocityY *= damping;
+      if (Math.abs(velocityX) < 0.001) velocityX = 0;
+      if (Math.abs(velocityY) < 0.001) velocityY = 0;
+    }
+    context.fillStyle = '#141411';
+    context.fillRect(0, 0, width, height);
+    const radius = Math.min(width * 0.43, height * 0.43);
+    const projected = points.filter((point) => point.image).map((point) => project(point, radius)).sort((a, b) => a.z - b.z);
+    hitAreas = [];
+    for (const entry of projected) {
+      const image = entry.point.image;
+      const aspect = image.naturalWidth / image.naturalHeight;
+      const size = radius * 0.19 * entry.perspective;
+      const imageWidth = aspect > 1 ? size : size * aspect;
+      const imageHeight = aspect > 1 ? size / aspect : size;
+      const x = entry.x - imageWidth / 2;
+      const y = entry.y - imageHeight / 2;
+      context.globalAlpha = Math.max(0.25, Math.min(1, 0.52 + entry.z * 0.48));
+      context.drawImage(image, x, y, imageWidth, imageHeight);
+      hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
+    }
+    context.globalAlpha = 1;
+    if (shown && !document.hidden && !dialogOpen && (!paused || dragging || velocityX || velocityY)) invalidate();
+  }
+
+  function imageAt(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    for (let i = hitAreas.length - 1; i >= 0; i--) {
+      const box = hitAreas[i];
+      if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) return box;
+    }
+    return null;
+  }
+
+  function showHover(item) {
+    if (item === hovered) return;
+    hovered = item;
+    canvas.style.cursor = item ? 'pointer' : 'grab';
+    hoverLabel.textContent = item ? `${item.title} / ${item.artist}` : '';
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    dragging = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
+    velocityX = 0;
+    velocityY = 0;
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = 'grabbing';
+    invalidate();
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!dragging) {
+      showHover(imageAt(event.clientX, event.clientY)?.item || null);
+      return;
+    }
+    const dx = event.clientX - dragging.x;
+    const dy = event.clientY - dragging.y;
+    dragging.moved ||= Math.hypot(event.clientX - dragging.startX, event.clientY - dragging.startY) > 5;
+    angleY += dx * 0.006;
+    angleX += dy * 0.006;
+    velocityY = Math.max(-2.2, Math.min(2.2, dx * 0.045));
+    velocityX = Math.max(-2.2, Math.min(2.2, dy * 0.045));
+    dragging.x = event.clientX;
+    dragging.y = event.clientY;
+    invalidate();
+  });
+  function finishPointer(event, cancelled = false) {
+    if (!dragging) return;
+    const wasClick = !dragging.moved;
+    dragging = null;
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    const area = !cancelled && wasClick ? imageAt(event.clientX, event.clientY) : null;
+    if (paused) { velocityX = 0; velocityY = 0; }
+    canvas.style.cursor = 'grab';
+    if (area) onSelect(area.item, viewportRect(area));
+    invalidate();
+  }
+  canvas.addEventListener('pointerup', (event) => finishPointer(event));
+  canvas.addEventListener('pointercancel', (event) => finishPointer(event, true));
+  canvas.addEventListener('pointerleave', () => { if (!dragging) showHover(null); });
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    const factor = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+    if (paused) {
+      angleY += event.deltaY * factor * 0.0015;
+      angleX += event.deltaX * factor * 0.0015;
+    } else {
+      velocityY = Math.max(-3, Math.min(3, velocityY + event.deltaY * factor * 0.004));
+      velocityX = Math.max(-2, Math.min(2, velocityX + event.deltaX * factor * 0.004));
+    }
+    invalidate();
+  }, { passive: false });
+  canvas.addEventListener('keydown', (event) => {
+    const step = 0.2;
+    if (event.key === 'ArrowLeft') angleY -= step;
+    else if (event.key === 'ArrowRight') angleY += step;
+    else if (event.key === 'ArrowUp') angleX -= step;
+    else if (event.key === 'ArrowDown') angleX += step;
+    else if (event.key === 'Enter' || event.key === ' ') {
+      const centered = hitAreas.filter((area) => area.z > 0).sort((a, b) => {
+        const dist = (area) => Math.hypot(area.x + area.width / 2 - width / 2, area.y + area.height / 2 - height / 2);
+        return dist(a) - dist(b);
+      })[0];
+      if (centered) onSelect(centered.item, viewportRect(centered));
+    } else return;
+    event.preventDefault();
+    invalidate();
+  });
+  motionButton.addEventListener('click', () => {
+    paused = !paused;
+    velocityX = 0;
+    velocityY = 0;
+    updateMotionButton();
+    invalidate();
+  });
+
+  function viewportRect(area) {
+    const rect = canvas.getBoundingClientRect();
+    return { left: rect.left + area.x, top: rect.top + area.y, width: area.width, height: area.height };
+  }
+  reducedMotion.addEventListener('change', (event) => {
+    paused = event.matches;
+    velocityX = 0;
+    velocityY = 0;
+    updateMotionButton();
+    invalidate();
+  });
+
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
+  window.addEventListener('resize', resize);
+  let resolutionQuery;
+  function watchPixelRatio() {
+    if (resolutionQuery) resolutionQuery.removeEventListener('change', watchPixelRatio);
+    resolutionQuery = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    resolutionQuery.addEventListener('change', watchPixelRatio);
+    resize();
+  }
+  watchPixelRatio();
+  document.addEventListener('visibilitychange', () => {
+    lastTime = 0;
+    if (!document.hidden) { resize(); invalidate(); }
+  });
+  const visibilityObserver = new IntersectionObserver(([entry]) => {
+    shown = entry.isIntersecting;
+    lastTime = 0;
+    if (shown) invalidate();
+  });
+  visibilityObserver.observe(canvas);
+
+  let next = 0;
+  function loadNext() {
+    if (next >= points.length) return;
+    const point = points[next++];
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      point.image = image;
+      loaded++;
+      status.textContent = loaded === points.length - failed
+        ? (failed ? `${failed} artwork images could not be loaded.` : '')
+        : `Loading artworks ${loaded} / ${points.length}`;
+      invalidate();
+      loadNext();
+    };
+    image.onerror = () => {
+      failed++;
+      console.error(`Could not load artwork thumbnail: ${point.item.id}`);
+      status.textContent = `${failed} artwork image${failed === 1 ? '' : 's'} could not be loaded.`;
+      loadNext();
+    };
+    image.src = point.item.image.replace('assets/art/', 'assets/thumbs/');
+  }
+  for (let i = 0; i < Math.min(12, points.length); i++) loadNext();
+  resize();
+  return {
+    setDialogOpen(open) {
+      dialogOpen = open;
+      lastTime = 0;
+      if (!open) invalidate();
+    },
+  };
+}
