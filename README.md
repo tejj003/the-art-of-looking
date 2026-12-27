@@ -8,6 +8,15 @@ The landing page renders a sphere of artwork thumbnails with perspective and dep
 
 Selected works open in an exhibition view with a scrollable story and links to the museum record. Use the zoom buttons to enlarge the image, then drag to pan; Reset restores the full view. Focus the artwork viewer to use plus and minus to zoom, arrow keys to pan, and zero to reset. Zoom enlarges the locally stored image, so available detail depends on its resolution. The selected image expands into the view; this transition is disabled when reduced motion is enabled. Use Back to gallery or Escape to return.
 
+## Ways to explore
+
+- Open **Explore** in the header to find mood journeys, grid view, today's artwork, and recently viewed works.
+- **Surprise me** chooses a work, avoiding the 20 most recently viewed works when possible. **Today's artwork** is the same for everyone and changes at midnight UTC; use its artwork link to share it.
+- **Explore by mood** gathers a small, handpicked selection on the sphere. Select **Show all artworks** to return to the full collection. Grid view can be searched by artwork title or artist.
+- Save works in **My gallery** and revisit the last 20 in **Recently viewed**. These are stored only in the current browser on the current device; clearing browser data removes them. Browser storage must be available.
+- Fifteen works have guided-looking prompts with optional hints and image zoom. The explanations are based on museum records. Related works use artist, curated mood, and collection information; they are not AI-generated recommendations.
+- The artwork view includes previous and next controls, a fullscreen option where supported, and the original museum sources and credits.
+
 ## Run locally
 
 ```sh
@@ -23,6 +32,7 @@ Upload this folder to a separate GitHub repository with `main` as its default br
 ## Artwork sources and rights
 
 - The site uses [Allo](https://github.com/joshpuckett/allo) by Josh Puckett, distributed under the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+- The search icon is from [Phosphor Icons](https://phosphoricons.com/), distributed under the [MIT License](assets/icons/LICENSE.txt).
 - The Met's [Open Access program](https://www.metmuseum.org/hubs/open-access) releases eligible public-domain artwork images and basic collection data under CC0.
 - The Cleveland Museum of Art's [Open Access program](https://www.clevelandart.org/open-access) releases eligible images and its open-access dataset under CC0. Its museum-authored descriptions and "Did you know" entries are attributed to the museum.
 - Each entry includes a link to its museum record and credit information. Museum metadata and locations can change, so the museum record is the authoritative current source. Image reuse is limited to records identified as open access at collection time; users should check applicable third-party rights.

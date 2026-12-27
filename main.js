@@ -1,4 +1,5 @@
 import { createArtSphere } from './sphere.js';
+import { dailyArtwork, guidedLooking, moods, relatedArtworks, surpriseArtwork } from './discovery.js';
 
 const sphereError = document.querySelector('#sphere-error');
 const artDialog = document.querySelector('#art-dialog');
@@ -11,6 +12,29 @@ const zoomOut = document.querySelector('#zoom-out');
 const zoomReset = document.querySelector('#zoom-reset');
 const zoomLevel = document.querySelector('#zoom-level');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const browseDialog = document.querySelector('#browse-dialog');
+const browseContent = document.querySelector('#browse-content');
+const browseStatus = document.querySelector('#browse-status');
+const exploreMenu = document.querySelector('.explore-menu');
+const exploreSummary = exploreMenu.querySelector('summary');
+exploreMenu.addEventListener('click', (event) => {
+  if (!event.target.closest('.explore-links button')) return;
+  exploreMenu.open = false;
+  exploreSummary.focus();
+}, true);
+exploreMenu.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !exploreMenu.open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  exploreMenu.open = false;
+  exploreSummary.focus();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (exploreMenu.open && !exploreMenu.contains(event.target)) exploreMenu.open = false;
+});
+const storageKey = 'the-art-of-looking';
+const discoveryButtons = [...document.querySelectorAll('#mood-button, #grid-button, #daily-button, #surprise-button')];
+discoveryButtons.forEach((button) => { button.disabled = true; });
 let artworks = [];
 let currentArtwork = null;
 let openedFromHash = false;
@@ -23,6 +47,66 @@ let panX = 0;
 let panY = 0;
 let panPointer = null;
 let imageReady = false;
+let savedIds = [];
+let recentIds = [];
+let storageAvailable = true;
+let currentMood = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(`${storageKey}:saved`) || '[]');
+  const recent = JSON.parse(localStorage.getItem(`${storageKey}:recent`) || '[]');
+  if (!Array.isArray(saved) || !Array.isArray(recent) || !saved.every((id) => typeof id === 'string') || !recent.every((id) => typeof id === 'string')) throw new Error('Invalid saved gallery data');
+  savedIds = saved;
+  recentIds = recent;
+} catch (error) {
+  storageAvailable = false;
+  console.error('Could not read gallery storage:', error);
+}
+
+function saveLocal(key, value) {
+  if (!storageAvailable) return false;
+  try {
+    localStorage.setItem(`${storageKey}:${key}`, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    storageAvailable = false;
+    console.error('Could not save gallery data:', error);
+    sphereError.textContent = 'Browser storage is unavailable. Saved artworks and recently viewed works cannot be kept on this device.';
+    return false;
+  }
+}
+
+function updatePersonalControls() {
+  const savedButton = document.querySelector('#saved-button');
+  savedButton.hidden = !savedIds.length;
+  setText('#saved-count', `(${savedIds.length})`);
+  document.querySelector('#recent-button').hidden = !recentIds.length;
+  const saveButton = document.querySelector('#save-art');
+  const isSaved = currentArtwork && savedIds.includes(currentArtwork.id);
+  saveButton.setAttribute('aria-pressed', String(Boolean(isSaved)));
+  saveButton.textContent = isSaved ? 'SAVED ✓' : 'SAVE ARTWORK';
+  saveButton.disabled = !storageAvailable;
+}
+
+function rememberArtwork(item) {
+  recentIds = [item.id, ...recentIds.filter((id) => id !== item.id)].slice(0, 20);
+  saveLocal('recent', recentIds);
+  updatePersonalControls();
+}
+
+function renderDescription(text) {
+  const container = document.querySelector('#detail-description');
+  container.replaceChildren();
+  if (!text) return;
+  const sentences = typeof Intl.Segmenter === 'function'
+    ? [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].map((part) => part.segment)
+    : [text];
+  for (let i = 0; i < sentences.length; i += 3) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'detail-description';
+    paragraph.textContent = sentences.slice(i, i + 3).join('').trim();
+    container.append(paragraph);
+  }
+}
 
 const originalStories = {
   'met-436105': {
@@ -106,6 +190,7 @@ imageStage.addEventListener('keydown', (event) => {
 new ResizeObserver(() => { if (imageReady && artDialog.open) updateZoom(); }).observe(imageStage);
 
 function openArtwork(item, updateUrl, origin = null) {
+  const alreadyOpen = artDialog.open;
   if (closeAnimation) {
     closeAnimation.cancel();
     closeAnimation = null;
@@ -130,10 +215,23 @@ function openArtwork(item, updateUrl, origin = null) {
   const story = originalStories[item.id];
   const fact = story?.fact || item.fact;
   const description = story?.description || item.description;
-  document.querySelector('#fact-section').hidden = !fact;
+  const guide = guidedLooking[item.id];
+  document.querySelector('#daily-observation').hidden = Boolean(guide) || dailyArtwork(artworks)?.id !== item.id;
+  document.querySelector('#guide-section').hidden = !guide;
+  setText('#guide-question', guide?.question || '');
+  setText('#guide-prompt', guide?.prompt || '');
+  setText('#guide-hint', guide?.hint || '');
+  setText('#guide-answer', guide?.answer || '');
+  document.querySelector('#guide-hint').hidden = true;
+  document.querySelector('#guide-answer').hidden = true;
+  document.querySelector('#guide-credit').hidden = true;
+  document.querySelector('#guide-hint-button').setAttribute('aria-expanded', 'false');
+  document.querySelector('#guide-show-button').setAttribute('aria-expanded', 'false');
+  document.querySelector('#guide-show-button').disabled = true;
+  document.querySelector('#fact-section').hidden = !fact || Boolean(guide?.hideFact);
   document.querySelector('#description-section').hidden = !description;
   setText('#detail-fact', fact || '');
-  setText('#detail-description', description || '');
+  renderDescription(description);
   setText('#fact-credit', story?.credit || (fact ? 'From The Cleveland Museum of Art’s open-access collection record.' : ''));
   setText('#description-credit', story?.credit || (description ? 'From The Cleveland Museum of Art’s open-access collection record.' : ''));
   const fallback = document.querySelector('#detail-fallback');
@@ -143,19 +241,37 @@ function openArtwork(item, updateUrl, origin = null) {
   source.href = item.source;
   setText('#detail-credit', `Image: ${item.museum}${item.credit ? `, ${item.credit}` : ''}. Open access / ${item.license}. Museum details may change.`);
   shareStatus.textContent = '';
+  if (!storageAvailable) shareStatus.textContent = 'Browser storage is unavailable. Saved artworks and recently viewed works cannot be kept on this device.';
   if (updateUrl) {
-    history.pushState({ artwork: item.id }, '', `#art=${encodeURIComponent(item.id)}`);
-    openedFromHash = false;
+    if (alreadyOpen) history.replaceState(history.state, '', `#art=${encodeURIComponent(item.id)}`);
+    else {
+      history.pushState({ artwork: item.id }, '', `#art=${encodeURIComponent(item.id)}`);
+      openedFromHash = false;
+    }
   }
   if (!artDialog.open) artDialog.showModal();
+  rememberArtwork(item);
+  renderRelated(item);
   sphere?.setDialogOpen(true);
   artDialog.scrollTop = 0;
-  document.querySelector('.detail-copy').scrollTop = 0;
+  const detailCopy = document.querySelector('.detail-copy');
+  detailCopy.scrollTop = 0;
+  if (alreadyOpen && origin) {
+    document.querySelector('#detail-title').focus({ preventScroll: true });
+    if (!reduceMotion.matches) {
+      detailCopy.getAnimations().forEach((animation) => animation.cancel());
+      detailCopy.animate(
+        [{ opacity: 0.6, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 480, easing: 'cubic-bezier(.16, 1, .3, 1)' },
+      );
+    }
+  }
   image.onload = () => {
     if (request !== imageRequest) return;
     zoomLayer.style.setProperty('--image-ratio', image.naturalWidth / image.naturalHeight);
     imageReady = true;
     updateZoom();
+    document.querySelector('#guide-show-button').disabled = !guide;
     image.classList.add('is-ready');
     imageStatus.textContent = '';
     if (origin && origin.width && origin.height && !reduceMotion.matches) {
@@ -258,6 +374,204 @@ document.querySelector('#share-art').addEventListener('click', async () => {
   }
 });
 
+function artworkTile(item, reason = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'artwork-tile';
+  const image = document.createElement('img');
+  image.src = item.image.replace('assets/art/', 'assets/thumbs/');
+  image.alt = '';
+  image.loading = 'lazy';
+  const title = document.createElement('strong');
+  title.textContent = item.title;
+  const label = document.createElement('span');
+  label.textContent = reason || item.artist;
+  button.append(image, title, label);
+  button.addEventListener('click', () => {
+    const origin = artDialog.open && !browseDialog.open ? image.getBoundingClientRect() : null;
+    if (browseDialog.open) browseDialog.close();
+    openArtwork(item, true, origin);
+  });
+  return button;
+}
+
+function renderRelated(item) {
+  const container = document.querySelector('#related-artworks');
+  container.replaceChildren(...relatedArtworks(item, artworks).map(({ item: related, reason }) => artworkTile(related, reason)));
+}
+
+function openBrowse(title, intro) {
+  setText('#browse-title', title);
+  setText('#browse-intro', intro);
+  browseDialog.classList.remove('is-artwork-grid');
+  browseContent.replaceChildren();
+  browseStatus.textContent = '';
+  browseDialog.append(browseStatus);
+  browseDialog.showModal();
+  sphere?.setDialogOpen(true);
+}
+
+function showArtworkGrid(title, intro, items) {
+  openBrowse(title, intro);
+  browseDialog.classList.add('is-artwork-grid');
+  const searchForm = document.createElement('form');
+  searchForm.className = 'browse-search';
+  searchForm.setAttribute('role', 'search');
+  searchForm.setAttribute('aria-label', 'Search artworks');
+  const searchLabel = document.createElement('label');
+  searchLabel.className = 'sr-only';
+  searchLabel.htmlFor = 'browse-search';
+  searchLabel.textContent = 'Search artworks or artists';
+  const search = document.createElement('input');
+  search.id = 'browse-search';
+  search.type = 'search';
+  search.placeholder = 'Search art or artist';
+  const searchButton = document.createElement('button');
+  searchButton.type = 'submit';
+  const searchIcon = document.createElement('span');
+  searchIcon.className = 'browse-search-icon';
+  searchIcon.setAttribute('aria-hidden', 'true');
+  searchButton.append(searchIcon, document.createTextNode('Search'));
+  const grid = document.createElement('div');
+  grid.className = 'browse-grid';
+  function render() {
+    const query = search.value.trim().toLocaleLowerCase();
+    const matches = items.filter((item) => `${item.title} ${item.artist}`.toLocaleLowerCase().includes(query));
+    grid.replaceChildren(...matches.map((item) => artworkTile(item)));
+    browseStatus.textContent = matches.length ? `${matches.length} artwork${matches.length === 1 ? '' : 's'}` : 'No artworks found.';
+  }
+  search.addEventListener('input', render);
+  searchForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    render();
+  });
+  searchForm.append(searchLabel, search, searchButton);
+  browseContent.append(searchForm, browseStatus, grid);
+  render();
+}
+
+document.querySelector('#grid-button').addEventListener('click', () => {
+  const items = currentMood ? artworks.filter((item) => currentMood.ids.includes(item.id)) : artworks;
+  showArtworkGrid(currentMood ? currentMood.label : 'Explore the collection', 'Search by artwork or artist, or select a work to look closer.', items);
+});
+document.querySelector('#saved-button').addEventListener('click', () => {
+  const items = savedIds.map((id) => artworks.find((item) => item.id === id)).filter(Boolean);
+  showArtworkGrid('My gallery', 'Your saved artworks stay in this browser on this device. Clearing browser data will remove them.', items);
+});
+document.querySelector('#recent-button').addEventListener('click', () => {
+  const items = recentIds.map((id) => artworks.find((item) => item.id === id)).filter(Boolean);
+  showArtworkGrid('Recently viewed', 'The artworks you looked at most recently on this device.', items);
+});
+document.querySelector('#close-browse').addEventListener('click', () => browseDialog.close());
+browseDialog.addEventListener('close', () => sphere?.setDialogOpen(artDialog.open || aboutDialog.open));
+
+function setMood(mood) {
+  currentMood = mood;
+  const items = mood ? artworks.filter((item) => mood.ids.includes(item.id)) : artworks;
+  sphere?.setItems(items);
+  const status = document.querySelector('#mood-status');
+  status.replaceChildren();
+  status.hidden = !mood;
+  if (mood) {
+    status.append(document.createTextNode(`${mood.label} (${items.length} works)`));
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = 'Show all artworks';
+    clear.addEventListener('click', () => setMood(null));
+    status.append(clear);
+  }
+}
+document.querySelector('#mood-button').addEventListener('click', () => {
+  openBrowse('Explore by mood', 'Choose a feeling and the sphere will gather a small selection of artworks.');
+  const list = document.createElement('div');
+  list.className = 'mood-list';
+  for (const mood of moods) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = mood.label;
+    button.addEventListener('click', () => { browseDialog.close(); setMood(mood); });
+    list.append(button);
+  }
+  browseContent.append(list);
+});
+
+async function openDiscovery(item, animateSphere) {
+  if (!item) return;
+  if (currentMood && !currentMood.ids.includes(item.id)) setMood(null);
+  if (animateSphere && sphere && !artDialog.open) {
+    const completed = await sphere.focusArtwork(item);
+    if (!completed) return;
+  }
+  openArtwork(item, true);
+}
+document.querySelector('#surprise-button').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await openDiscovery(surpriseArtwork(currentMood ? artworks.filter((item) => currentMood.ids.includes(item.id)) : artworks, recentIds), true); }
+  finally { button.disabled = false; }
+});
+document.querySelector('#surprise-again').addEventListener('click', () => openDiscovery(surpriseArtwork(artworks, recentIds), false));
+document.querySelector('#daily-button').addEventListener('click', () => openDiscovery(dailyArtwork(artworks), true));
+
+document.querySelector('#save-art').addEventListener('click', () => {
+  if (!currentArtwork) return;
+  const next = savedIds.includes(currentArtwork.id) ? savedIds.filter((id) => id !== currentArtwork.id) : [currentArtwork.id, ...savedIds];
+  if (saveLocal('saved', next)) {
+    savedIds = next;
+    updatePersonalControls();
+    shareStatus.textContent = savedIds.includes(currentArtwork.id) ? 'Saved in this browser on this device.' : 'Removed from your gallery.';
+  } else {
+    updatePersonalControls();
+    shareStatus.textContent = 'Could not save. Browser storage is unavailable.';
+  }
+});
+function navigateArtwork(direction) {
+  const items = currentMood ? artworks.filter((item) => currentMood.ids.includes(item.id)) : artworks;
+  const index = items.findIndex((item) => item.id === currentArtwork?.id);
+  if (index >= 0 && items.length) openArtwork(items[(index + direction + items.length) % items.length], true);
+}
+document.querySelector('#previous-art').addEventListener('click', () => navigateArtwork(-1));
+document.querySelector('#next-art').addEventListener('click', () => navigateArtwork(1));
+
+document.querySelector('#guide-hint-button').addEventListener('click', (event) => {
+  document.querySelector('#guide-hint').hidden = false;
+  event.currentTarget.setAttribute('aria-expanded', 'true');
+});
+document.querySelector('#guide-show-button').addEventListener('click', () => {
+  const guide = guidedLooking[currentArtwork?.id];
+  if (!guide || !imageReady) return;
+  const from = getComputedStyle(zoomLayer).transform;
+  zoomIndex = 3;
+  const scale = zoomSteps[zoomIndex];
+  panX = (.5 - guide.x) * zoomLayer.offsetWidth * scale;
+  panY = (.5 - guide.y) * zoomLayer.offsetHeight * scale;
+  updateZoom();
+  if (!reduceMotion.matches) zoomLayer.animate([{ transform: from }, { transform: zoomLayer.style.transform }], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)' });
+  document.querySelector('#guide-answer').hidden = false;
+  document.querySelector('#guide-show-button').setAttribute('aria-expanded', 'true');
+  document.querySelector('#guide-credit').hidden = false;
+  imageStage.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+});
+
+const fullscreenButton = document.querySelector('#fullscreen-art');
+const imageWrap = document.querySelector('.detail-image-wrap');
+if (!document.fullscreenEnabled || !imageWrap.requestFullscreen) {
+  fullscreenButton.disabled = true;
+  fullscreenButton.textContent = 'FULLSCREEN UNAVAILABLE';
+}
+fullscreenButton.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await imageWrap.requestFullscreen();
+  } catch (error) {
+    document.querySelector('#detail-image-status').textContent = 'Fullscreen is unavailable on this device.';
+    console.error('Fullscreen failed:', error);
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  fullscreenButton.textContent = document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+});
+
 document.querySelector('#about-button').addEventListener('click', () => {
   aboutDialog.showModal();
   sphere?.setDialogOpen(true);
@@ -271,6 +585,7 @@ try {
   const data = await response.json();
   if (!Array.isArray(data) || !data.length) throw new Error('Collection is empty or invalid');
   artworks = data;
+  discoveryButtons.forEach((button) => { button.disabled = false; });
   document.querySelector('#sphere-count').textContent = `${artworks.length} WORKS OF ART`;
   try {
     sphere = createArtSphere(document.querySelector('#art-sphere'), artworks, (item, origin) => openArtwork(item, true, origin));
@@ -279,6 +594,8 @@ try {
     console.error('Interactive sphere failed to start:', error);
   }
   openFromUrl();
+  updatePersonalControls();
+  if (!storageAvailable) sphereError.textContent = 'Browser storage is unavailable. Saved artworks and recently viewed works cannot be kept on this device.';
 } catch (error) {
   document.querySelector('#sphere-count').textContent = 'COLLECTION UNAVAILABLE';
   document.querySelector('#sphere-status').textContent = '';

@@ -16,6 +16,16 @@
     <a class="brand" href="./" aria-label="The Art of Looking home">THE ART<br>OF LOOKING<span>✳</span></a>
     <div class="header-note">AN OPEN GALLERY<br>FOR CURIOUS MINDS</div>
     <nav aria-label="Main navigation">
+      <details class="explore-menu">
+        <summary>EXPLORE <span aria-hidden="true">⌄</span></summary>
+        <div class="explore-links">
+          <button id="mood-button" type="button">EXPLORE BY MOOD</button>
+          <button id="grid-button" type="button">GRID VIEW</button>
+          <button id="daily-button" type="button">TODAY'S ARTWORK</button>
+          <button id="recent-button" type="button" hidden>RECENTLY VIEWED</button>
+        </div>
+      </details>
+      <button id="saved-button" type="button" hidden>MY GALLERY <span id="saved-count"></span></button>
       <button id="about-button" type="button">ABOUT <span>↗</span></button>
     </nav>
   </header>
@@ -24,8 +34,12 @@
     <section class="sphere-section" aria-labelledby="main-title">
       <h1 id="main-title" class="sr-only">Explore art history through an interactive sphere</h1>
       <canvas id="art-sphere" tabindex="0" aria-label="Interactive sphere of artworks. Drag, scroll, or use arrow keys to rotate. Press Enter to open the artwork nearest the center."></canvas>
-      <div class="sphere-topline"><span>AN OPEN GALLERY FOR CURIOUS MINDS</span><span class="sphere-collection-meta"><span id="sphere-count">LOADING ARTWORKS</span><span>UPDATED MONTHLY</span></span></div>
-      <div class="sphere-caption"><span>DRAG OR SCROLL TO EXPLORE<br>SELECT AN ARTWORK TO LOOK CLOSER</span><button id="motion-toggle" type="button" aria-pressed="false">PAUSE ROTATION <span>Ⅱ</span></button></div>
+      <div class="sphere-topline">
+        <button id="surprise-button" type="button">✳ SURPRISE ME</button>
+        <span class="sphere-collection-meta"><span id="sphere-count">LOADING ARTWORKS</span><span>UPDATED MONTHLY</span></span>
+      </div>
+      <p id="mood-status" class="mood-status" hidden></p>
+      <div class="sphere-caption"><span class="desktop-instructions">DRAG OR SCROLL TO EXPLORE<br>SELECT AN ARTWORK TO LOOK CLOSER</span><span class="touch-instructions">DRAG TO EXPLORE<br>TAP TO LOOK CLOSER</span><button id="motion-toggle" type="button" aria-pressed="false">PAUSE ROTATION <span>Ⅱ</span></button></div>
       <div id="sphere-hover" class="sphere-hover" aria-live="polite"></div>
       <p id="sphere-status" class="sphere-status" role="status">Loading the collection...</p>
       <p id="sphere-error" class="sphere-error" role="alert"></p>
@@ -36,7 +50,7 @@
     <header class="detail-header">
       <button id="close-art" class="detail-back" aria-label="Close artwork and return to the gallery"><span aria-hidden="true">←</span> Back to gallery</button>
       <span class="detail-brand">THE ART OF LOOKING <span>✳</span></span>
-      <span class="detail-header-note">AN OPEN GALLERY</span>
+      <button id="save-art" class="detail-header-action" type="button" aria-pressed="false">SAVE ARTWORK</button>
     </header>
     <div class="detail">
       <figure class="detail-image-wrap">
@@ -50,23 +64,40 @@
           <button id="zoom-in" type="button" aria-label="Zoom in" disabled>+</button>
           <button id="zoom-reset" type="button" disabled>Reset</button>
         </div>
+        <button id="fullscreen-art" class="image-action" type="button">FULLSCREEN</button>
         <p class="detail-zoom-hint">Zoom in, then drag to explore</p>
         <p id="detail-image-status" class="detail-image-status" role="status"></p>
       </figure>
       <article class="detail-copy">
         <p class="detail-kicker">The collection</p>
-        <h2 id="detail-title"></h2>
+        <h2 id="detail-title" tabindex="-1"></h2>
         <p id="detail-artist" class="detail-artist"></p>
         <p id="detail-date" class="detail-date"></p>
+        <p id="daily-observation" class="daily-observation" hidden>Today's artwork: what detail draws your eye first?</p>
+        <section id="guide-section" class="detail-fact-section" hidden>
+          <h3 id="guide-question"></h3><p id="guide-prompt" class="detail-fact"></p>
+          <div class="guide-actions"><button id="guide-hint-button" type="button" aria-controls="guide-hint" aria-expanded="false">Give me a hint</button><button id="guide-show-button" type="button" aria-controls="guide-answer" aria-expanded="false" disabled>Show me</button></div>
+          <p id="guide-hint" class="detail-fact" hidden></p><p id="guide-answer" class="detail-fact" role="status" hidden></p>
+          <p id="guide-credit" class="fact-credit" hidden>Based on The Cleveland Museum of Art collection record.</p>
+        </section>
         <section id="fact-section" class="detail-fact-section"><h3>A closer look</h3><p id="detail-fact" class="detail-fact"></p><p id="fact-credit" class="fact-credit"></p></section>
-        <section id="description-section" class="detail-story"><h3>About the work</h3><p id="detail-description" class="detail-description"></p><p id="description-credit" class="fact-credit"></p></section>
+        <section id="description-section" class="detail-story"><h3>About the work</h3><div id="detail-description"></div><p id="description-credit" class="fact-credit"></p></section>
         <p id="detail-fallback" class="detail-description" hidden></p>
         <dl class="art-meta"><div><dt>Medium</dt><dd id="detail-medium"></dd></div><div><dt>Collection</dt><dd id="detail-museum"></dd></div><div><dt>Location</dt><dd id="detail-location"></dd></div></dl>
         <div class="detail-actions"><a id="detail-source" class="source-link" href="#" target="_blank" rel="noopener noreferrer">Museum record <span>↗</span></a><button id="share-art" type="button">Copy link <span>↗</span></button></div>
         <p id="detail-credit" class="detail-credit"></p>
         <p id="share-status" class="share-status" role="status"></p>
+        <section class="related-section"><h3>Keep looking</h3><p class="fact-credit">Three works you might enjoy.</p><div id="related-artworks" class="related-artworks"></div></section>
+        <div class="detail-navigation"><button id="previous-art" type="button">← Previous artwork</button><button id="surprise-again" type="button">Surprise me again</button><button id="next-art" type="button">Next artwork →</button></div>
       </article>
     </div>
+  </dialog>
+
+  <dialog id="browse-dialog" class="browse-dialog" aria-labelledby="browse-title">
+    <header class="browse-header"><h2 id="browse-title"></h2><button id="close-browse" class="close-button" type="button" aria-label="Close">✕</button></header>
+    <p id="browse-intro"></p>
+    <div id="browse-content"></div>
+    <p id="browse-status" role="status"></p>
   </dialog>
 
   <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">

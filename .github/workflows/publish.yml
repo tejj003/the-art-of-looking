@@ -42,7 +42,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p "$RUNNER_TEMP/gallery-public"
-          cp index.html style.css main.js sphere.js artworks.json "$RUNNER_TEMP/gallery-public/"
+          cp index.html style.css main.js sphere.js discovery.js artworks.json "$RUNNER_TEMP/gallery-public/"
           cp -R assets "$RUNNER_TEMP/gallery-public/"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

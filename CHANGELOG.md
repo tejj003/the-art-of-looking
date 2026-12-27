@@ -6,6 +6,28 @@ each refinement.
 
 ## 2026-12-27
 
+### Discovery and looking closer
+
+- Grouped the homepage discovery options under an Explore menu in the header.
+- Placed Surprise me at the upper left and kept rotation controls at the lower right.
+- Centered the artwork hover title in a dedicated space beneath the globe.
+- Added a thumbnail-to-artwork transition and subtle hover feedback for related
+  works, with reduced-motion and keyboard support.
+- Highlighted Keep looking and Surprise me again in the gallery's green accent.
+- Removed underlines from the artwork navigation buttons.
+- Centered the collection and recent searches, refined their text spacing, and
+  added a rounded search bar, button, and icon.
+- Matched the collection and About dialog scrollbars to the slim, transparent
+  artwork-panel scrollbar.
+- Added Surprise me, a shared daily artwork, six curated mood journeys, and a
+  searchable grid view.
+- Added device-local saved artworks and recently viewed works, with no account.
+- Added museum-sourced guided-looking prompts and zoom reveals for 15 artworks.
+- Added related artworks, previous and next controls, a fullscreen option, and
+  more readable museum descriptions.
+- Prioritized front-facing thumbnail loads, refined the hover label, and made
+  the sphere and touch targets larger on mobile.
+
 ### Collection and homepage
 
 - Created a static art-history gallery with 350 locally stored open-access

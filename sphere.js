@@ -7,12 +7,18 @@ export function createArtSphere(canvas, items, onSelect) {
   const motionButton = document.querySelector('#motion-toggle');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const points = items.map((item, index) => {
-    const y = 1 - (index + 0.5) * 2 / items.length;
-    const ring = Math.sqrt(1 - y * y);
-    const angle = index * goldenAngle;
-    return { item, x: Math.cos(angle) * ring, y, z: Math.sin(angle) * ring, image: null };
-  });
+  const points = items.map((item) => ({ item, x: 0, y: 0, z: 0, image: null }));
+  let visiblePoints = points;
+  let highlightedIds = null;
+  function distribute(list) {
+    list.forEach((point, index) => {
+      const y = 1 - (index + 0.5) * 2 / list.length;
+      const ring = Math.sqrt(1 - y * y);
+      const angle = index * goldenAngle;
+      Object.assign(point, { x: Math.cos(angle) * ring, y, z: Math.sin(angle) * ring });
+    });
+  }
+  distribute(points);
   let width = 0;
   let height = 0;
   let angleX = 0.16;
@@ -29,6 +35,8 @@ export function createArtSphere(canvas, items, onSelect) {
   let hitAreas = [];
   let loaded = 0;
   let failed = 0;
+  let focusing = false;
+  let focusToken = 0;
 
   function updateMotionButton() {
     motionButton.setAttribute('aria-pressed', String(paused));
@@ -71,7 +79,7 @@ export function createArtSphere(canvas, items, onSelect) {
     raf = 0;
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.04) : 0;
     lastTime = now;
-    if (!dialogOpen && !dragging) {
+    if (!dialogOpen && !dragging && !focusing) {
       angleX += velocityX * dt;
       angleY += (velocityY + (paused ? 0 : 0.075)) * dt;
       const damping = Math.exp(-3.2 * dt);
@@ -82,20 +90,26 @@ export function createArtSphere(canvas, items, onSelect) {
     }
     context.fillStyle = '#141411';
     context.fillRect(0, 0, width, height);
-    const radius = Math.min(width * 0.43, height * 0.43);
-    const projected = points.filter((point) => point.image).map((point) => project(point, radius)).sort((a, b) => a.z - b.z);
+    const radius = Math.min(width * (width <= 600 ? 0.49 : 0.43), height * 0.43);
+    const projected = visiblePoints.filter((point) => point.image).map((point) => project(point, radius)).sort((a, b) => {
+      const priority = Number(Boolean(highlightedIds?.has(a.point.item.id))) - Number(Boolean(highlightedIds?.has(b.point.item.id)));
+      return priority || a.z - b.z;
+    });
     hitAreas = [];
     for (const entry of projected) {
       const image = entry.point.image;
       const aspect = image.naturalWidth / image.naturalHeight;
-      const size = radius * 0.19 * entry.perspective;
+      const highlighted = highlightedIds?.has(entry.point.item.id);
+      const size = radius * (highlighted ? .30 : .19) * entry.perspective;
       const imageWidth = aspect > 1 ? size : size * aspect;
       const imageHeight = aspect > 1 ? size / aspect : size;
       const x = entry.x - imageWidth / 2;
       const y = entry.y - imageHeight / 2;
-      context.globalAlpha = Math.max(0.25, Math.min(1, 0.52 + entry.z * 0.48));
+      context.globalAlpha = highlightedIds
+        ? (highlighted ? Math.max(.8, Math.min(1, .9 + entry.z * .1)) : .12)
+        : Math.max(0.25, Math.min(1, 0.52 + entry.z * 0.48));
       context.drawImage(image, x, y, imageWidth, imageHeight);
-      hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
+      if (!highlightedIds || highlighted) hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
     }
     context.globalAlpha = 1;
     if (shown && !document.hidden && !dialogOpen && (!paused || dragging || velocityX || velocityY)) invalidate();
@@ -107,7 +121,8 @@ export function createArtSphere(canvas, items, onSelect) {
     const y = clientY - rect.top;
     for (let i = hitAreas.length - 1; i >= 0; i--) {
       const box = hitAreas[i];
-      if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) return box;
+      const padding = width <= 600 && box.z > 0 ? 4 : 0;
+      if (x >= box.x - padding && x <= box.x + box.width + padding && y >= box.y - padding && y <= box.y + box.height + padding) return box;
     }
     return null;
   }
@@ -121,6 +136,8 @@ export function createArtSphere(canvas, items, onSelect) {
 
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    focusToken++;
+    focusing = false;
     dragging = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
     velocityX = 0;
     velocityY = 0;
@@ -177,7 +194,7 @@ export function createArtSphere(canvas, items, onSelect) {
     else if (event.key === 'ArrowUp') angleX -= step;
     else if (event.key === 'ArrowDown') angleX += step;
     else if (event.key === 'Enter' || event.key === ' ') {
-      const centered = hitAreas.filter((area) => area.z > 0).sort((a, b) => {
+      const centered = hitAreas.filter((area) => highlightedIds || area.z > 0).sort((a, b) => {
         const dist = (area) => Math.hypot(area.x + area.width / 2 - width / 2, area.y + area.height / 2 - height / 2);
         return dist(a) - dist(b);
       })[0];
@@ -228,10 +245,11 @@ export function createArtSphere(canvas, items, onSelect) {
   });
   visibilityObserver.observe(canvas);
 
+  const loadQueue = points.slice().sort((a, b) => project(b, 1).z - project(a, 1).z);
   let next = 0;
   function loadNext() {
-    if (next >= points.length) return;
-    const point = points[next++];
+    if (next >= loadQueue.length) return;
+    const point = loadQueue[next++];
     const image = new Image();
     image.decoding = 'async';
     image.onload = () => {
@@ -254,6 +272,60 @@ export function createArtSphere(canvas, items, onSelect) {
   for (let i = 0; i < Math.min(12, points.length); i++) loadNext();
   resize();
   return {
+    setItems(selected) {
+      focusToken++;
+      focusing = false;
+      const ids = new Set(selected.map((item) => item.id));
+      highlightedIds = ids.size === points.length ? null : ids;
+      visiblePoints = points;
+      distribute(points);
+      if (highlightedIds) {
+        const selectedPoints = points.filter((point) => ids.has(point.item.id));
+        const candidates = points.filter((point) => !ids.has(point.item.id)).map((point) => project(point, 1)).filter((entry) => entry.z > .2)
+          .sort((a, b) => Math.hypot(a.x - width / 2, a.y - height / 2) - Math.hypot(b.x - width / 2, b.y - height / 2));
+        const chosen = [];
+        for (const candidate of candidates) {
+          if (chosen.every((entry) => Math.hypot(entry.x - candidate.x, entry.y - candidate.y) > .27)) chosen.push(candidate);
+          if (chosen.length === selectedPoints.length) break;
+        }
+        selectedPoints.forEach((point, index) => {
+          if (!chosen[index]) return;
+          const target = chosen[index].point;
+          for (const axis of ['x', 'y', 'z']) [point[axis], target[axis]] = [target[axis], point[axis]];
+        });
+      }
+      hitAreas = [];
+      showHover(null);
+      invalidate();
+    },
+    focusArtwork(item) {
+      const point = visiblePoints.find((entry) => entry.item.id === item.id);
+      if (!point) return Promise.resolve(false);
+      const token = ++focusToken;
+      const targetY = Math.atan2(-point.x, point.z);
+      const targetX = Math.atan2(point.y, Math.hypot(point.x, point.z));
+      const deltaY = Math.atan2(Math.sin(targetY - angleY), Math.cos(targetY - angleY));
+      const startX = angleX;
+      const startY = angleY;
+      const start = performance.now();
+      const duration = reducedMotion.matches ? 0 : 650;
+      focusing = true;
+      velocityX = 0;
+      velocityY = 0;
+      return new Promise((resolve) => {
+        function step(now) {
+          if (token !== focusToken) { resolve(false); return; }
+          const progress = duration ? Math.min(1, (now - start) / duration) : 1;
+          const eased = 1 - (1 - progress) ** 3;
+          angleX = startX + (targetX - startX) * eased;
+          angleY = startY + deltaY * eased;
+          invalidate();
+          if (progress < 1) requestAnimationFrame(step);
+          else { focusing = false; resolve(true); }
+        }
+        requestAnimationFrame(step);
+      });
+    },
     setDialogOpen(open) {
       dialogOpen = open;
       lastTime = 0;
