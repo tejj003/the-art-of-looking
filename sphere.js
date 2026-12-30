@@ -10,6 +10,7 @@ export function createArtSphere(canvas, items, onSelect) {
   const points = items.map((item) => ({ item, x: 0, y: 0, z: 0, image: null }));
   let visiblePoints = points;
   let highlightedIds = null;
+  let layoutAnimation = null;
   function distribute(list) {
     list.forEach((point, index) => {
       const y = 1 - (index + 0.5) * 2 / list.length;
@@ -75,10 +76,52 @@ export function createArtSphere(canvas, items, onSelect) {
     return { point, x: width / 2 + x * radius * perspective, y: height / 2 - y * radius * perspective, z, perspective };
   }
 
+  function interpolateSpherePoint(start, target, progress) {
+    const dot = Math.max(-1, Math.min(1, start.x * target.x + start.y * target.y + start.z * target.z));
+    if (dot > 0.9995) {
+      const x = start.x + (target.x - start.x) * progress;
+      const y = start.y + (target.y - start.y) * progress;
+      const z = start.z + (target.z - start.z) * progress;
+      const length = Math.hypot(x, y, z) || 1;
+      return { x: x / length, y: y / length, z: z / length };
+    }
+    if (dot < -0.9995) {
+      const basis = Math.abs(start.x) < 0.8 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+      let x = start.y * basis.z - start.z * basis.y;
+      let y = start.z * basis.x - start.x * basis.z;
+      let z = start.x * basis.y - start.y * basis.x;
+      const length = Math.hypot(x, y, z) || 1;
+      x /= length;
+      y /= length;
+      z /= length;
+      const angle = Math.PI * progress;
+      return { x: start.x * Math.cos(angle) + x * Math.sin(angle), y: start.y * Math.cos(angle) + y * Math.sin(angle), z: start.z * Math.cos(angle) + z * Math.sin(angle) };
+    }
+    const angle = Math.acos(dot);
+    const divisor = Math.sin(angle);
+    const from = Math.sin((1 - progress) * angle) / divisor;
+    const to = Math.sin(progress * angle) / divisor;
+    return {
+      x: start.x * from + target.x * to,
+      y: start.y * from + target.y * to,
+      z: start.z * from + target.z * to,
+    };
+  }
+
   function draw(now) {
     raf = 0;
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.04) : 0;
     lastTime = now;
+    if (layoutAnimation) {
+      const progress = layoutAnimation.duration
+        ? Math.min(1, (now - layoutAnimation.startedAt) / layoutAnimation.duration)
+        : 1;
+      const eased = 1 - (1 - progress) ** 3;
+      layoutAnimation.points.forEach(({ point, start, target }) => {
+        Object.assign(point, progress === 1 ? target : interpolateSpherePoint(start, target, eased));
+      });
+      if (progress === 1) layoutAnimation = null;
+    }
     if (!dialogOpen && !dragging && !focusing) {
       angleX += velocityX * dt;
       angleY += (velocityY + (paused ? 0 : 0.075)) * dt;
@@ -112,7 +155,7 @@ export function createArtSphere(canvas, items, onSelect) {
       if (!highlightedIds || highlighted) hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
     }
     context.globalAlpha = 1;
-    if (shown && !document.hidden && !dialogOpen && (!paused || dragging || velocityX || velocityY)) invalidate();
+    if (shown && !document.hidden && !dialogOpen && (layoutAnimation || !paused || dragging || velocityX || velocityY)) invalidate();
   }
 
   function imageAt(clientX, clientY) {
@@ -275,6 +318,7 @@ export function createArtSphere(canvas, items, onSelect) {
     setItems(selected) {
       focusToken++;
       focusing = false;
+      const starts = points.map((point) => ({ point, start: { x: point.x, y: point.y, z: point.z } }));
       const ids = new Set(selected.map((item) => item.id));
       highlightedIds = ids.size === points.length ? null : ids;
       visiblePoints = points;
@@ -294,6 +338,16 @@ export function createArtSphere(canvas, items, onSelect) {
           for (const axis of ['x', 'y', 'z']) [point[axis], target[axis]] = [target[axis], point[axis]];
         });
       }
+      layoutAnimation = {
+        startedAt: performance.now(),
+        duration: reducedMotion.matches ? 0 : 680,
+        points: starts.map(({ point, start }) => ({
+          point,
+          start,
+          target: { x: point.x, y: point.y, z: point.z },
+        })),
+      };
+      starts.forEach(({ point, start }) => Object.assign(point, start));
       hitAreas = [];
       showHover(null);
       invalidate();

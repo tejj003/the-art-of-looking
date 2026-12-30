@@ -10,11 +10,11 @@ Selected works open in an exhibition view with a scrollable story and links to t
 
 ## Ways to explore
 
-- Open **Explore** in the header to find mood journeys, grid view, today's artwork, and recently viewed works.
+- Open **Explore** in the header to find mood journeys, guided looking, grid view, today's artwork, and recently viewed works.
 - **Surprise me** chooses a work, avoiding the 20 most recently viewed works when possible. **Today's artwork** is the same for everyone and changes at midnight UTC; use its artwork link to share it.
-- **Explore by mood** gathers a small, handpicked selection on the sphere. Select **Show all artworks** to return to the full collection. Grid view can be searched by artwork title or artist.
+- **Explore by mood** gathers a small, handpicked selection on the sphere with a smooth rearrangement. Select **Show all artworks** to return to the full collection. Grid view can be searched by artwork title or artist.
 - Save works in **My gallery** and revisit the last 20 in **Recently viewed**. These are stored only in the current browser on the current device; clearing browser data removes them. Browser storage must be available.
-- Fifteen works have guided-looking prompts with optional hints and image zoom. The explanations are based on museum records. Related works use artist, curated mood, and collection information; they are not AI-generated recommendations.
+- Fifteen works have guided-looking prompts with optional hints and image zoom. Find these in Explore, where each painting is paired with its observation question. The explanations are based on museum records. Related works use artist, curated mood, and collection information; they are not AI-generated recommendations.
 - The artwork view includes previous and next controls, a fullscreen option where supported, and the original museum sources and credits.
 
 ## Run locally

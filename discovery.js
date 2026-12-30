@@ -107,12 +107,12 @@ export const guidedLooking = {
 };
 
 export const moods = [
-  { id: 'quiet', label: 'I need some quiet', ids: ['cma-135964', 'cma-153663', 'cma-155097', 'cma-139454', 'cma-125234'] },
-  { id: 'strange', label: 'Something strange', ids: ['cma-136668', 'cma-149108', 'cma-151967', 'cma-110180', 'cma-137890'] },
-  { id: 'romantic', label: "I'm feeling romantic", ids: ['cma-147144', 'cma-154756', 'cma-146196', 'cma-113026', 'cma-143304'] },
-  { id: 'travel', label: 'Take me somewhere', ids: ['cma-149112', 'cma-93014', 'cma-145426', 'cma-95272', 'cma-125234'] },
-  { id: 'melancholy', label: 'A little melancholy', ids: ['cma-149665', 'cma-153339', 'cma-146196', 'cma-132015', 'cma-110180'] },
-  { id: 'smile', label: 'Make me smile', ids: ['cma-136759', 'cma-159482', 'cma-136295', 'cma-125884', 'cma-130391'] },
+  { id: 'quiet', label: 'I need some quiet', description: 'Still water, soft light, and unhurried places.', ids: ['cma-135964', 'cma-153663', 'cma-155097', 'cma-139454', 'cma-125234'] },
+  { id: 'strange', label: 'Something strange', description: 'Unusual creatures, symbols, and unexpected scenes.', ids: ['cma-136668', 'cma-149108', 'cma-151967', 'cma-110180', 'cma-137890'] },
+  { id: 'romantic', label: "I'm feeling romantic", description: 'Love, longing, and moments between people.', ids: ['cma-147144', 'cma-154756', 'cma-146196', 'cma-113026', 'cma-143304'] },
+  { id: 'travel', label: 'Take me somewhere', description: 'Distant landscapes, streets, and open horizons.', ids: ['cma-149112', 'cma-93014', 'cma-145426', 'cma-95272', 'cma-125234'] },
+  { id: 'melancholy', label: 'A little melancholy', description: 'Quiet figures, muted colors, and reflective scenes.', ids: ['cma-149665', 'cma-153339', 'cma-146196', 'cma-132015', 'cma-110180'] },
+  { id: 'smile', label: 'Make me smile', description: 'Playful scenes, animals, and small surprises.', ids: ['cma-136759', 'cma-159482', 'cma-136295', 'cma-125884', 'cma-130391'] },
 ];
 
 export function dailyArtwork(items, now = new Date()) {

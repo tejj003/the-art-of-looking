@@ -74,3 +74,14 @@ each refinement.
   GitHub Actions.
 - Discussed using a custom domain and `/arthistory` path; no domain or hosting
   changes have been made.
+
+## 2026-12-30
+
+### Discovery and mobile refinements
+
+- Refined mood journeys with descriptive choices and a smooth sphere
+  rearrangement when moods change.
+- Added a Guided Looking entry with searchable prompt-led artwork tiles and a
+  more prominent observation prompt in the artwork viewer.
+- Kept mobile navigation and artwork controls within reach, with swipeable
+  related works and more compact mood choices.

@@ -33,7 +33,7 @@ document.addEventListener('pointerdown', (event) => {
   if (exploreMenu.open && !exploreMenu.contains(event.target)) exploreMenu.open = false;
 });
 const storageKey = 'the-art-of-looking';
-const discoveryButtons = [...document.querySelectorAll('#mood-button, #grid-button, #daily-button, #surprise-button')];
+const discoveryButtons = [...document.querySelectorAll('#mood-button, #guided-button, #grid-button, #daily-button, #surprise-button')];
 discoveryButtons.forEach((button) => { button.disabled = true; });
 let artworks = [];
 let currentArtwork = null;
@@ -374,10 +374,10 @@ document.querySelector('#share-art').addEventListener('click', async () => {
   }
 });
 
-function artworkTile(item, reason = '') {
+function artworkTile(item, reason = '', guided = false) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'artwork-tile';
+  button.className = guided ? 'artwork-tile is-guided-tile' : 'artwork-tile';
   const image = document.createElement('img');
   image.src = item.image.replace('assets/art/', 'assets/thumbs/');
   image.alt = '';
@@ -387,9 +387,16 @@ function artworkTile(item, reason = '') {
   const label = document.createElement('span');
   label.textContent = reason || item.artist;
   button.append(image, title, label);
+  if (guided) {
+    const prompt = document.createElement('span');
+    prompt.className = 'artwork-guide-prompt';
+    prompt.textContent = guidedLooking[item.id].question;
+    button.append(prompt);
+  }
   button.addEventListener('click', () => {
     const origin = artDialog.open && !browseDialog.open ? image.getBoundingClientRect() : null;
     if (browseDialog.open) browseDialog.close();
+    if (currentMood && !currentMood.ids.includes(item.id)) setMood(null);
     openArtwork(item, true, origin);
   });
   return button;
@@ -411,7 +418,7 @@ function openBrowse(title, intro) {
   sphere?.setDialogOpen(true);
 }
 
-function showArtworkGrid(title, intro, items) {
+function showArtworkGrid(title, intro, items, { guided = false } = {}) {
   openBrowse(title, intro);
   browseDialog.classList.add('is-artwork-grid');
   const searchForm = document.createElement('form');
@@ -433,11 +440,11 @@ function showArtworkGrid(title, intro, items) {
   searchIcon.setAttribute('aria-hidden', 'true');
   searchButton.append(searchIcon, document.createTextNode('Search'));
   const grid = document.createElement('div');
-  grid.className = 'browse-grid';
+  grid.className = guided ? 'browse-grid is-guided-grid' : 'browse-grid';
   function render() {
     const query = search.value.trim().toLocaleLowerCase();
     const matches = items.filter((item) => `${item.title} ${item.artist}`.toLocaleLowerCase().includes(query));
-    grid.replaceChildren(...matches.map((item) => artworkTile(item)));
+    grid.replaceChildren(...matches.map((item) => artworkTile(item, '', guided)));
     browseStatus.textContent = matches.length ? `${matches.length} artwork${matches.length === 1 ? '' : 's'}` : 'No artworks found.';
   }
   search.addEventListener('input', render);
@@ -485,14 +492,29 @@ document.querySelector('#mood-button').addEventListener('click', () => {
   openBrowse('Explore by mood', 'Choose a feeling and the sphere will gather a small selection of artworks.');
   const list = document.createElement('div');
   list.className = 'mood-list';
-  for (const mood of moods) {
+  moods.forEach((mood, index) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = mood.label;
+    button.setAttribute('aria-pressed', String(currentMood?.id === mood.id));
+    button.style.setProperty('--mood-index', index);
+    const label = document.createElement('span');
+    label.textContent = mood.label;
+    const description = document.createElement('span');
+    description.textContent = mood.description;
+    button.append(label, description);
     button.addEventListener('click', () => { browseDialog.close(); setMood(mood); });
     list.append(button);
-  }
+  });
   browseContent.append(list);
+});
+document.querySelector('#guided-button').addEventListener('click', () => {
+  const items = Object.keys(guidedLooking).map((id) => artworks.find((item) => item.id === id)).filter(Boolean);
+  showArtworkGrid(
+    'Guided looking',
+    'Choose a painting and follow its question. Hints and reveals help you notice details in the work.',
+    items,
+    { guided: true },
+  );
 });
 
 async function openDiscovery(item, animateSphere) {
@@ -534,7 +556,12 @@ document.querySelector('#previous-art').addEventListener('click', () => navigate
 document.querySelector('#next-art').addEventListener('click', () => navigateArtwork(1));
 
 document.querySelector('#guide-hint-button').addEventListener('click', (event) => {
-  document.querySelector('#guide-hint').hidden = false;
+  const hint = document.querySelector('#guide-hint');
+  hint.hidden = false;
+  if (!reduceMotion.matches) hint.animate(
+    [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+    { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' },
+  );
   event.currentTarget.setAttribute('aria-expanded', 'true');
 });
 document.querySelector('#guide-show-button').addEventListener('click', () => {
@@ -547,9 +574,19 @@ document.querySelector('#guide-show-button').addEventListener('click', () => {
   panY = (.5 - guide.y) * zoomLayer.offsetHeight * scale;
   updateZoom();
   if (!reduceMotion.matches) zoomLayer.animate([{ transform: from }, { transform: zoomLayer.style.transform }], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)' });
-  document.querySelector('#guide-answer').hidden = false;
+  const answer = document.querySelector('#guide-answer');
+  answer.hidden = false;
+  if (!reduceMotion.matches) answer.animate(
+    [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+    { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' },
+  );
   document.querySelector('#guide-show-button').setAttribute('aria-expanded', 'true');
-  document.querySelector('#guide-credit').hidden = false;
+  const credit = document.querySelector('#guide-credit');
+  credit.hidden = false;
+  if (!reduceMotion.matches) credit.animate(
+    [{ opacity: 0 }, { opacity: 1 }],
+    { duration: 340, delay: 100, easing: 'ease-out' },
+  );
   imageStage.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
 });
 

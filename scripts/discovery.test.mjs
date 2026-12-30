@@ -22,6 +22,7 @@ test('curated moods and guided details reference real artworks and valid targets
   const ids = new Set(artworks.map((item) => item.id));
   assert.ok(Object.keys(guidedLooking).length >= 15);
   for (const mood of moods) {
+    assert.ok(mood.description, `${mood.id} description`);
     assert.ok(mood.ids.length > 0);
     for (const id of mood.ids) assert.ok(ids.has(id), `${mood.id}: ${id}`);
   }
