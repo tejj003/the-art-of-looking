@@ -79,6 +79,11 @@ each refinement.
 
 ### Discovery and mobile refinements
 
+- Separated mood previews and cropped unusually wide or tall previews while
+  retaining the complete image in the artwork view.
+- Preserved search and guided-looking collections when returning from a work.
+- Moved guided questions and actions ahead of the image on mobile, placed the
+  loading counter with collection metadata, and made recommendation reasons specific.
 - Refined mood journeys with descriptive choices and a smooth sphere
   rearrangement when moods change.
 - Added a Guided Looking entry with searchable prompt-led artwork tiles and a

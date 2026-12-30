@@ -37,12 +37,11 @@
       <canvas id="art-sphere" tabindex="0" aria-label="Interactive sphere of artworks. Drag, scroll, or use arrow keys to rotate. Press Enter to open the artwork nearest the center."></canvas>
       <div class="sphere-topline">
         <button id="surprise-button" type="button">✳ SURPRISE ME</button>
-        <span class="sphere-collection-meta"><span id="sphere-count">LOADING ARTWORKS</span><span>UPDATED MONTHLY</span></span>
+        <span class="sphere-collection-meta"><span id="sphere-count">LOADING ARTWORKS</span><span>UPDATED MONTHLY</span><span id="sphere-status" class="sphere-status" role="status">Loading the collection...</span></span>
       </div>
       <p id="mood-status" class="mood-status" role="status" hidden></p>
       <div class="sphere-caption"><span class="desktop-instructions">DRAG OR SCROLL TO EXPLORE<br>SELECT AN ARTWORK TO LOOK CLOSER</span><span class="touch-instructions">DRAG TO EXPLORE<br>TAP TO LOOK CLOSER</span><button id="motion-toggle" type="button" aria-pressed="false">PAUSE ROTATION <span>Ⅱ</span></button></div>
       <div id="sphere-hover" class="sphere-hover" aria-live="polite"></div>
-      <p id="sphere-status" class="sphere-status" role="status">Loading the collection...</p>
       <p id="sphere-error" class="sphere-error" role="alert"></p>
     </section>
   </main>

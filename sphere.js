@@ -1,3 +1,36 @@
+export function moodTileLayout(entry, index, count, width, height, radius) {
+  const columns = Math.min(3, count);
+  const rows = Math.ceil(count / columns);
+  const cellWidth = Math.min(width * .84, radius * 2.1) / columns;
+  const cellHeight = Math.min(height * .72, radius * 1.65) / rows;
+  const row = Math.floor(index / columns);
+  const rowCount = Math.min(columns, count - row * columns);
+  const column = index % columns;
+  const centerX = width / 2 + (column - (rowCount - 1) / 2) * cellWidth;
+  const centerY = height / 2 + (row - (rows - 1) / 2) * cellHeight;
+  const image = entry.image || entry.point.image;
+  const aspect = image.naturalWidth / image.naturalHeight;
+  const previewAspect = aspect > 2.5 ? 1.6 : aspect < 1 / 2.5 ? 1 / 1.6 : aspect;
+  const maxWidth = cellWidth * .78;
+  const maxHeight = cellHeight * .78;
+  const imageWidth = Math.min(maxWidth, maxHeight * previewAspect);
+  const imageHeight = imageWidth / previewAspect;
+  const offsetX = Math.max(-1, Math.min(1, (entry.x - width / 2) / radius)) * cellWidth * .08;
+  const offsetY = Math.max(-1, Math.min(1, (entry.y - height / 2) / radius)) * cellHeight * .08;
+  const sourceWidth = Math.min(image.naturalWidth, image.naturalHeight * previewAspect);
+  const sourceHeight = Math.min(image.naturalHeight, image.naturalWidth / previewAspect);
+  return {
+    x: centerX + offsetX - imageWidth / 2,
+    y: centerY + offsetY - imageHeight / 2,
+    width: imageWidth,
+    height: imageHeight,
+    sourceX: (image.naturalWidth - sourceWidth) * (aspect > 2.5 ? .2 : .5),
+    sourceY: (image.naturalHeight - sourceHeight) / 2,
+    sourceWidth,
+    sourceHeight,
+  };
+}
+
 export function createArtSphere(canvas, items, onSelect) {
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) throw new Error('Your browser could not start the interactive gallery.');
@@ -10,6 +43,7 @@ export function createArtSphere(canvas, items, onSelect) {
   const points = items.map((item) => ({ item, x: 0, y: 0, z: 0, image: null }));
   let visiblePoints = points;
   let highlightedIds = null;
+  let highlightedOrder = new Map();
   let layoutAnimation = null;
   function distribute(list) {
     list.forEach((point, index) => {
@@ -140,16 +174,30 @@ export function createArtSphere(canvas, items, onSelect) {
     });
     hitAreas = [];
     for (const entry of projected) {
-      const image = entry.point.image;
-      const aspect = image.naturalWidth / image.naturalHeight;
       const highlighted = highlightedIds?.has(entry.point.item.id);
+      const image = highlighted && entry.point.moodImage ? entry.point.moodImage : entry.point.image;
+      const aspect = image.naturalWidth / image.naturalHeight;
       const size = radius * (highlighted ? .30 : .19) * entry.perspective;
-      const imageWidth = aspect > 1 ? size : size * aspect;
-      const imageHeight = aspect > 1 ? size / aspect : size;
-      const x = entry.x - imageWidth / 2;
-      const y = entry.y - imageHeight / 2;
+      let imageWidth = aspect > 1 ? size : size * aspect;
+      let imageHeight = aspect > 1 ? size / aspect : size;
+      let x = entry.x - imageWidth / 2;
+      let y = entry.y - imageHeight / 2;
+      if (highlighted) {
+        const tile = moodTileLayout({ ...entry, image }, highlightedOrder.get(entry.point.item.id), highlightedIds.size, width, height, radius);
+        const progress = layoutAnimation
+          ? 1 - (1 - Math.min(1, (now - layoutAnimation.startedAt) / layoutAnimation.duration)) ** 3
+          : 1;
+        x += (tile.x - x) * progress;
+        y += (tile.y - y) * progress;
+        imageWidth += (tile.width - imageWidth) * progress;
+        imageHeight += (tile.height - imageHeight) * progress;
+        context.globalAlpha = 1;
+        context.drawImage(image, tile.sourceX, tile.sourceY, tile.sourceWidth, tile.sourceHeight, x, y, imageWidth, imageHeight);
+        hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
+        continue;
+      }
       context.globalAlpha = highlightedIds
-        ? (highlighted ? Math.max(.8, Math.min(1, .9 + entry.z * .1)) : .12)
+        ? .12
         : Math.max(0.25, Math.min(1, 0.52 + entry.z * 0.48));
       context.drawImage(image, x, y, imageWidth, imageHeight);
       if (!highlightedIds || highlighted) hitAreas.push({ item: entry.point.item, x, y, width: imageWidth, height: imageHeight, z: entry.z });
@@ -321,10 +369,25 @@ export function createArtSphere(canvas, items, onSelect) {
       const starts = points.map((point) => ({ point, start: { x: point.x, y: point.y, z: point.z } }));
       const ids = new Set(selected.map((item) => item.id));
       highlightedIds = ids.size === points.length ? null : ids;
+      highlightedOrder = new Map(selected.map((item, index) => [item.id, index]));
       visiblePoints = points;
       distribute(points);
       if (highlightedIds) {
         const selectedPoints = points.filter((point) => ids.has(point.item.id));
+        for (const point of selectedPoints) {
+          const { item } = point;
+          if (!item.width || !item.height || Math.max(item.width / item.height, item.height / item.width) <= 2.5 || point.moodImageRequested) continue;
+          point.moodImageRequested = true;
+          const image = new Image();
+          image.decoding = 'async';
+          image.onload = () => { point.moodImage = image; invalidate(); };
+          image.onerror = () => {
+            point.moodImageRequested = false;
+            if (highlightedIds?.has(item.id)) document.querySelector('#sphere-error').textContent = 'A detailed mood preview could not be loaded. Showing its thumbnail instead.';
+            console.error(`Could not load detailed mood preview: ${item.id}`);
+          };
+          image.src = item.image;
+        }
         const candidates = points.filter((point) => !ids.has(point.item.id)).map((point) => project(point, 1)).filter((entry) => entry.z > .2)
           .sort((a, b) => Math.hypot(a.x - width / 2, a.y - height / 2) - Math.hypot(b.x - width / 2, b.y - height / 2));
         const chosen = [];

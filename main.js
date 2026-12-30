@@ -15,6 +15,14 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const browseDialog = document.querySelector('#browse-dialog');
 const browseContent = document.querySelector('#browse-content');
 const browseStatus = document.querySelector('#browse-status');
+const guideSection = document.querySelector('#guide-section');
+const mobileLayout = matchMedia('(max-width: 600px)');
+function positionGuide() {
+  if (mobileLayout.matches) document.querySelector('.detail').prepend(guideSection);
+  else document.querySelector('#fact-section').before(guideSection);
+}
+mobileLayout.addEventListener('change', positionGuide);
+positionGuide();
 const exploreMenu = document.querySelector('.explore-menu');
 const exploreSummary = exploreMenu.querySelector('summary');
 exploreMenu.addEventListener('click', (event) => {
@@ -217,7 +225,7 @@ function openArtwork(item, updateUrl, origin = null) {
   const description = story?.description || item.description;
   const guide = guidedLooking[item.id];
   document.querySelector('#daily-observation').hidden = Boolean(guide) || dailyArtwork(artworks)?.id !== item.id;
-  document.querySelector('#guide-section').hidden = !guide;
+  guideSection.hidden = !guide;
   setText('#guide-question', guide?.question || '');
   setText('#guide-prompt', guide?.prompt || '');
   setText('#guide-hint', guide?.hint || '');
@@ -250,6 +258,10 @@ function openArtwork(item, updateUrl, origin = null) {
     }
   }
   if (!artDialog.open) artDialog.showModal();
+  const backButton = document.querySelector('#close-art');
+  const returnLabel = browseDialog.open ? 'Back to results' : 'Back to gallery';
+  backButton.lastChild.textContent = ` ${returnLabel}`;
+  backButton.setAttribute('aria-label', returnLabel);
   rememberArtwork(item);
   renderRelated(item);
   sphere?.setDialogOpen(true);
@@ -324,7 +336,7 @@ function openFromUrl() {
 artDialog.addEventListener('close', () => {
   imageRequest++;
   closeAnimation = null;
-  sphere?.setDialogOpen(false);
+  sphere?.setDialogOpen(browseDialog.open || aboutDialog.open);
   currentArtwork = null;
   if (location.hash.startsWith('#art=')) {
     if (!openedFromHash && history.state?.artwork) history.back();
@@ -385,8 +397,13 @@ function artworkTile(item, reason = '', guided = false) {
   const title = document.createElement('strong');
   title.textContent = item.title;
   const label = document.createElement('span');
-  label.textContent = reason || item.artist;
+  label.textContent = reason ? [item.artist, item.date].filter(Boolean).join(' · ') : item.artist;
   button.append(image, title, label);
+  if (reason) {
+    const connection = document.createElement('span');
+    connection.textContent = reason;
+    button.append(connection);
+  }
   if (guided) {
     const prompt = document.createElement('span');
     prompt.className = 'artwork-guide-prompt';
@@ -395,7 +412,6 @@ function artworkTile(item, reason = '', guided = false) {
   }
   button.addEventListener('click', () => {
     const origin = artDialog.open && !browseDialog.open ? image.getBoundingClientRect() : null;
-    if (browseDialog.open) browseDialog.close();
     if (currentMood && !currentMood.ids.includes(item.id)) setMood(null);
     openArtwork(item, true, origin);
   });
@@ -481,6 +497,9 @@ function setMood(mood) {
   status.hidden = !mood;
   if (mood) {
     status.append(document.createTextNode(`${mood.label} (${items.length} works)`));
+    if (items.some((item) => item.width && item.height && Math.max(item.width / item.height, item.height / item.width) > 2.5)) {
+      status.append(document.createTextNode(' · Long works shown as details'));
+    }
     const clear = document.createElement('button');
     clear.type = 'button';
     clear.textContent = 'Show all artworks';

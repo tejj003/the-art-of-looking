@@ -41,3 +41,23 @@ test('related works are distinct and never recommend the current work', () => {
     assert.ok(related.every((entry) => entry.item.id !== item.id));
   }
 });
+
+test('recommendation reasons describe the actual connection or artwork', () => {
+  const source = { id: 'a', artist: 'Example artist', origin: 'Japan', medium: 'ink on paper', year: 1824 };
+  const items = [
+    source,
+    { id: 'b', artist: 'Example artist' },
+    { id: 'c', artist: 'Another artist', origin: 'Japan' },
+    { id: 'd', artist: 'Third artist', medium: 'ink on paper' },
+  ];
+  assert.deepEqual(relatedArtworks(source, items).map(({ reason }) => reason), [
+    'Also by Example artist', 'Also from Japan', 'Same medium: ink on paper',
+  ]);
+  assert.equal(relatedArtworks({ id: 'x' }, [{ id: 'x' }, { id: 'y', artist: 'A', date: '1900' }])[0].reason, 'A · 1900');
+  const dated = [
+    { id: 'a', artist: 'A', year: 1900 },
+    { id: 'b', artist: 'A', year: 1800 },
+    { id: 'c', artist: 'A', year: 1902 },
+  ];
+  assert.equal(relatedArtworks(dated[0], dated)[0].item.id, 'c');
+});

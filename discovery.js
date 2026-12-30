@@ -135,15 +135,37 @@ export function relatedArtworks(item, items) {
   function add(candidate, reason) {
     if (candidate && !result.some((entry) => entry.item.id === candidate.id)) result.push({ item: candidate, reason });
   }
-  if (item.artist && item.artist !== 'Artist unknown') {
-    add(others.find((candidate) => candidate.artist === item.artist), 'Same artist');
+  const available = (candidate) => !result.some((entry) => entry.item.id === candidate.id);
+  function closest(predicate) {
+    const matches = others.filter((candidate) => available(candidate) && predicate(candidate));
+    if (Number.isFinite(item.year)) {
+      matches.sort((a, b) => {
+        const distance = (candidate) => Number.isFinite(candidate.year) ? Math.abs(candidate.year - item.year) : Infinity;
+        return distance(a) - distance(b);
+      });
+    }
+    return matches[0];
   }
-  const sharedMood = moods.find((mood) => mood.ids.includes(item.id));
-  if (sharedMood) add(others.find((candidate) => sharedMood.ids.includes(candidate.id) && !result.some((entry) => entry.item.id === candidate.id)), 'A related mood');
-  if (item.collection) add(others.find((candidate) => candidate.collection === item.collection && !result.some((entry) => entry.item.id === candidate.id)), 'From the same collection');
+  if (item.artist && item.artist !== 'Artist unknown') {
+    add(closest((candidate) => candidate.artist === item.artist), `Also by ${item.artist}`);
+  }
+  for (const mood of moods.filter((entry) => entry.ids.includes(item.id))) {
+    const candidate = closest((entry) => mood.ids.includes(entry.id));
+    if (candidate) {
+      add(candidate, `Also in “${mood.label}”`);
+      break;
+    }
+  }
+  if (item.origin) add(closest((candidate) => candidate.origin === item.origin), `Also from ${item.origin}`);
+  if (Number.isFinite(item.year)) {
+    const candidate = closest((entry) => entry.date && Number.isFinite(entry.year) && Math.abs(entry.year - item.year) <= 20);
+    if (candidate) add(candidate, `A similar period: ${candidate.date}`);
+  }
+  if (item.medium) add(closest((candidate) => candidate.medium === item.medium), `Same medium: ${item.medium}`);
+  if (item.collection) add(closest((candidate) => candidate.collection === item.collection), `Also in ${item.collection}`);
   for (const candidate of others) {
     if (result.length >= 3) break;
-    add(candidate, 'Another work to explore');
+    add(candidate, [candidate.artist, candidate.date].filter(Boolean).join(' · ') || candidate.title);
   }
   return result.slice(0, 3);
 }
